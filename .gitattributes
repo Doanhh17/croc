@@ -1,0 +1,2 @@
+# [multi-relay] file .sh chạy trong container Linux, luôn giữ xuống dòng kiểu LF
+*.sh text eol=lf

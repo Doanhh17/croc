@@ -6,6 +6,10 @@ WORKDIR /go/croc
 
 COPY . .
 
+# [multi-relay] MỚI: khi clone trên Windows, file .sh có thể bị đổi sang CRLF
+# làm container không khởi động được; đổi lại về LF trước khi đóng gói
+RUN sed -i 's/\r$//' croc-entrypoint.sh
+
 RUN go build -v -ldflags="-s -w"
 
 FROM alpine:latest

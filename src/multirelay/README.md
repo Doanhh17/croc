@@ -51,8 +51,6 @@ go test -race ./src/multirelay/
 go test ./src/croc/ -run MultiRelay
 ```
 
-Kết quả đo thật bằng Docker nằm trong `demo/README.md`.
-
 ## Giới hạn hiện tại
 
 - Mọi relay dùng chung mật khẩu relay. Relay phụ phải mở cổng theo cùng bố cục với relay chính (cổng điều khiển + 4 cổng dữ liệu liền nhau).
