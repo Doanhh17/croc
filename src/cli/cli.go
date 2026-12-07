@@ -19,6 +19,7 @@ import (
 	"github.com/schollz/croc/v10/src/croc"
 	"github.com/schollz/croc/v10/src/mnemonicode"
 	"github.com/schollz/croc/v10/src/models"
+	"github.com/schollz/croc/v10/src/multirelay" // [multi-relay] MỚI
 	"github.com/schollz/croc/v10/src/tcp"
 	"github.com/schollz/croc/v10/src/utils"
 	log "github.com/schollz/logger"
@@ -133,6 +134,7 @@ func Run() (err error) {
 		&cli.StringFlag{Name: "ip", Value: "", Usage: "set sender ip if known e.g. 10.0.0.1:9009, [::1]:9009"},
 		&cli.StringFlag{Name: "relay", Value: models.DEFAULT_RELAY, Usage: "address of the relay", EnvVars: []string{"CROC_RELAY"}},
 		&cli.StringFlag{Name: "relay6", Value: models.DEFAULT_RELAY6, Usage: "ipv6 address of the relay", EnvVars: []string{"CROC_RELAY6"}},
+		&cli.StringFlag{Name: "relays", Value: "", Usage: "extra relays used in parallel, comma separated (host or host:port); sender and recipient must pass the same list", EnvVars: []string{"CROC_RELAYS"}}, // [multi-relay] MỚI
 		&cli.StringFlag{Name: "out", Value: ".", Usage: "specify an output folder to receive the file"},
 		&cli.StringFlag{Name: "pass", Value: models.DEFAULT_PASSPHRASE, Usage: "password for the relay", EnvVars: []string{"CROC_PASS"}},
 		&cli.StringFlag{Name: "socks5", Value: "", Usage: "add a socks5 proxy", EnvVars: []string{"SOCKS5_PROXY"}},
@@ -326,6 +328,7 @@ func send(c *cli.Context) (err error) {
 		NoPrompt:          c.Bool("yes"),
 		RelayAddress:      c.String("relay"),
 		RelayAddress6:     c.String("relay6"),
+		ExtraRelays:       multirelay.ParseList(c.String("relays")), // [multi-relay] MỚI
 		Stdout:            c.Bool("stdout"),
 		DisableLocal:      c.Bool("no-local"),
 		OnlyLocal:         c.Bool("local"),
@@ -625,6 +628,7 @@ func receive(c *cli.Context) (err error) {
 		NoPrompt:          c.Bool("yes"),
 		RelayAddress:      c.String("relay"),
 		RelayAddress6:     c.String("relay6"),
+		ExtraRelays:       multirelay.ParseList(c.String("relays")), // [multi-relay] MỚI
 		Stdout:            c.Bool("stdout"),
 		Ask:               c.Bool("ask"),
 		RelayPassword:     determinePass(c),

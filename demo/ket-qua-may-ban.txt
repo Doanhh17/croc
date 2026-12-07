@@ -1,0 +1,375 @@
+﻿=== Bat dau 12/07/2026 19:24:08
+=== docker version
+Client:
+ Version:           29.9.3
+ API version:       1.56
+ Go version:        go1.26.10
+ Git commit:        5457199
+ Built:             Tue Nov  3 21:46:10 2026
+ OS/Arch:           windows/amd64
+ Context:           desktop-linux
+
+Server: Docker Desktop 4.100.1 (247138)
+ Engine:
+  Version:          29.9.3
+  API version:      1.56 (minimum version 1.40)
+  Go version:       go1.26.10
+  Git commit:       70efc0e
+  Built:            Tue Nov  3 21:41:42 2026
+  OS/Arch:          linux/amd64
+  Experimental:     false
+ containerd:
+  Version:          v2.4.2
+  GitCommit:        b7a25261e029d68978bbf290df0a62fc819b3c51
+ runc:
+  Version:          1.5.3
+  GitCommit:        v1.5.3-0-g46365c62
+ docker-init:
+  Version:          0.19.0
+  GitCommit:        de40ad0
+exit code: 0
+=== build
+ Image croc-multirelay-demo Building 
+ Image croc-multirelay-demo Building 
+ Image croc-multirelay-demo Building 
+ Image croc-multirelay-demo Building 
+ Image croc-multirelay-demo Building 
+ Image croc-multirelay-demo Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.93kB done
+#1 DONE 0.0s
+
+#2 [relay-a internal] load build definition from Dockerfile
+#2 transferring dockerfile: 610B 0.0s done
+#2 DONE 0.1s
+
+#3 [link-b-slow internal] load metadata for docker.io/library/alpine:3.22
+#3 DONE 3.1s
+
+#4 [link-a internal] load metadata for docker.io/library/golang:1.25-alpine
+#4 DONE 3.1s
+
+#5 [link-shared internal] load build context
+#5 DONE 0.0s
+
+#6 [link-shared build 1/5] FROM docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+#6 resolve docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 0.1s done
+#6 resolve docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 0.1s done
+#6 ...
+
+#7 [link-b-slow stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#7 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 0.1s done
+#7 DONE 0.3s
+
+#7 [link-b-slow stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#7 ...
+
+#5 [link-shared internal] load build context
+#5 transferring context: 509.80kB 0.3s done
+#5 DONE 0.4s
+
+#7 [link-b-slow stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#7 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 0B / 3.79MB 0.2s
+#7 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 1.05MB / 3.79MB 0.8s
+#7 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 2.10MB / 3.79MB 1.2s
+#7 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 3.15MB / 3.79MB 1.5s
+#7 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 3.79MB / 3.79MB 1.7s done
+#7 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 3.79MB / 3.79MB 1.7s done
+#7 extracting sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72
+#7 extracting sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 0.8s done
+#7 DONE 2.8s
+
+#6 [relay-b build 1/5] FROM docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+#6 sha256:91ca672d117ca07bb7383d7da745a895eff9a448fbb9c5afa4ebd76b1215c6f0 127B / 127B 0.3s done
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 1.05MB / 60.29MB 2.3s
+#6 sha256:fbbf4aee6bbb3850b92fe52557e4774388d45230d056794e085784549c4cb310 0B / 245.06kB 1.4s
+#6 sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 2.10MB / 3.85MB 1.8s
+#6 ...
+
+#7 [relay-a stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#7 extracting sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 0.8s done
+#7 DONE 2.8s
+
+#6 [relay-b build 1/5] FROM docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+#6 sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 3.15MB / 3.85MB 2.1s
+#6 sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 3.85MB / 3.85MB 2.4s done
+#6 sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 3.85MB / 3.85MB 2.4s done
+#6 extracting sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4
+#6 extracting sha256:55afa1ecc21d2bb5e5045f32dafee56272ffd89860bac26f6c32123439af26a4 0.5s done
+#6 extracting sha256:fbbf4aee6bbb3850b92fe52557e4774388d45230d056794e085784549c4cb310
+#6 extracting sha256:fbbf4aee6bbb3850b92fe52557e4774388d45230d056794e085784549c4cb310 0.3s done
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 4.19MB / 60.29MB 3.6s
+#6 extracting sha256:fbbf4aee6bbb3850b92fe52557e4774388d45230d056794e085784549c4cb310 0.3s done
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 7.34MB / 60.29MB 4.5s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 10.49MB / 60.29MB 5.1s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 13.63MB / 60.29MB 5.7s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 16.78MB / 60.29MB 6.3s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 19.92MB / 60.29MB 7.1s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 23.07MB / 60.29MB 7.7s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 26.21MB / 60.29MB 8.3s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 29.36MB / 60.29MB 8.7s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 32.51MB / 60.29MB 9.3s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 35.65MB / 60.29MB 9.9s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 38.80MB / 60.29MB 10.5s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 41.94MB / 60.29MB 11.1s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 45.09MB / 60.29MB 11.7s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 48.23MB / 60.29MB 12.2s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 51.38MB / 60.29MB 12.9s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 54.53MB / 60.29MB 13.4s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 57.67MB / 60.29MB 14.1s
+#6 sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 60.29MB / 60.29MB 14.6s done
+#6 DONE 15.2s
+
+#6 [link-b build 1/5] FROM docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+#6 extracting sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98
+#6 extracting sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 8.6s done
+#6 extracting sha256:91ca672d117ca07bb7383d7da745a895eff9a448fbb9c5afa4ebd76b1215c6f0
+#6 extracting sha256:2129e38f8eb91140cd022167d69ad764919cb78de3d2c70efd48c5e6b1b48f98 8.6s done
+#6 extracting sha256:91ca672d117ca07bb7383d7da745a895eff9a448fbb9c5afa4ebd76b1215c6f0 0.0s done
+#6 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 0.0s done
+#6 DONE 23.9s
+
+#8 [link-shared build 2/5] WORKDIR /out
+#8 DONE 0.9s
+
+#8 [relay-a build 2/5] WORKDIR /out
+#8 DONE 0.9s
+
+#9 [relay-a build 3/5] WORKDIR /src
+#9 DONE 0.1s
+
+#10 [link-shared build 4/5] COPY . .
+#10 DONE 0.1s
+
+#10 [link-a build 4/5] COPY . .
+#10 DONE 0.1s
+
+#11 [relay-b build 5/5] RUN go build -o /out/croc . &&     go build -o /out/slowproxy ./tools/slowproxy &&     go build -o /out/relaybench ./tools/relaybench
+#11 0.552 go: downloading github.com/chzyer/readline v1.5.1
+#11 0.569 go: downloading github.com/schollz/cli/v2 v2.2.1
+#11 0.620 go: downloading github.com/schollz/logger v1.2.0
+#11 0.637 go: downloading github.com/schollz/pake/v3 v3.1.1
+#11 1.072 go: downloading github.com/cespare/xxhash/v2 v2.3.0
+#11 1.077 go: downloading github.com/kalafut/imohash v1.1.1
+#11 1.353 go: downloading github.com/minio/highwayhash v1.0.4
+#11 1.716 go: downloading github.com/schollz/progressbar/v3 v3.19.0
+#11 2.036 go: downloading github.com/magisterquis/connectproxy v0.0.0-20200725203833-3582e84f0c9b
+#11 2.039 go: downloading golang.org/x/net v0.54.0
+#11 2.486 go: downloading github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
+#11 2.488 go: downloading github.com/denisbrodbeck/machineid v1.0.1
+#11 2.490 go: downloading github.com/schollz/peerdiscovery v1.7.6
+#11 2.582 go: downloading github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+#11 2.586 go: downloading golang.org/x/term v0.43.0
+#11 2.589 go: downloading golang.org/x/time v0.15.0
+#11 2.708 go: downloading filippo.io/edwards25519 v1.2.0
+#11 2.714 go: downloading github.com/tscholl2/siec v0.0.0-20240310163802-c2c6f6198406
+#11 2.776 go: downloading github.com/twmb/murmur3 v1.1.8
+#11 2.894 go: downloading golang.org/x/sys v0.44.0
+#11 2.947 go: downloading github.com/mitchellh/colorstring v0.0.0-20190213212951-d06e56a500db
+#11 2.947 go: downloading github.com/rivo/uniseg v0.4.7
+#11 3.485 go: downloading github.com/cpuguy83/go-md2man/v2 v2.0.7
+#11 3.527 go: downloading golang.org/x/crypto v0.51.0
+#11 4.280 go: downloading github.com/russross/blackfriday/v2 v2.1.0
+#11 DONE 30.9s
+
+#11 [relay-b build 5/5] RUN go build -o /out/croc . &&     go build -o /out/slowproxy ./tools/slowproxy &&     go build -o /out/relaybench ./tools/relaybench
+#11 DONE 30.9s
+
+#12 [link-b-slow stage-1 2/2] COPY --from=build /out/ /usr/local/bin/
+#12 DONE 0.2s
+
+#12 [link-b stage-1 2/2] COPY --from=build /out/ /usr/local/bin/
+#12 DONE 0.2s
+
+#13 [link-b-slow] exporting to image
+#13 exporting layers
+#13 exporting layers 1.7s done
+#13 exporting manifest sha256:5936e0fec51a2e3cf4226436e2d1a35e06090e99ecda8c1e788176c8b2ca99b9 0.1s done
+#13 exporting config sha256:934d7039c0bdebf1b145b064467095fbea92d2c30bddaa6f7c4ac8a5d0f28ea4
+#13 exporting config sha256:934d7039c0bdebf1b145b064467095fbea92d2c30bddaa6f7c4ac8a5d0f28ea4 0.2s done
+#13 exporting attestation manifest sha256:5857d4e8d4750de2f973951a48d09dcb71bc274f2ef7dd90a8bf16492d0ab837
+#13 exporting attestation manifest sha256:5857d4e8d4750de2f973951a48d09dcb71bc274f2ef7dd90a8bf16492d0ab837 0.3s done
+#13 exporting manifest list sha256:f11029e427cbed700207a238224f01a7df22c27c0cad92fe012cc7f3f59e02f0
+#13 exporting manifest list sha256:f11029e427cbed700207a238224f01a7df22c27c0cad92fe012cc7f3f59e02f0 0.1s done
+#13 naming to docker.io/library/croc-multirelay-demo:latest
+#13 naming to docker.io/library/croc-multirelay-demo:latest 0.1s done
+#13 unpacking to docker.io/library/croc-multirelay-demo:latest
+#13 ...
+
+#14 [link-shared] exporting to image
+#14 exporting layers 1.8s done
+#14 exporting manifest sha256:d46a569e4028cc8bdced3e85f3e7026b5736716403d4971a9d759199dfaf6d1e 0.2s done
+#14 exporting config sha256:b2d3152ae82edfda19651deb02a97edd93410bcca5cb1faba4c5a9c6def78ab6 0.2s done
+#14 exporting attestation manifest sha256:29bed7956df8e8087a614fbc65cf1458a5bea041098ed4c711ca22c85a437eb0 0.2s done
+#14 exporting manifest list sha256:70f52da08704f62e78dd527bb86d41c1e6de407a9bcac9e98dae34fcf68aaa8d 0.2s done
+#14 naming to docker.io/library/croc-multirelay-demo:latest 0.0s done
+#14 unpacking to docker.io/library/croc-multirelay-demo:latest 1.4s done
+#14 DONE 4.0s
+
+#15 [link-b] exporting to image
+#15 exporting layers 1.7s done
+#15 exporting manifest sha256:b5f9dd7d74d3b2f5852458e6badf9d6ecb02dc0e69ba39cdbec272063a9c59e3 0.2s done
+#15 exporting config sha256:a79862122255d242bc79941645610280310368557b786c1559c668e86ceada38 0.2s done
+#15 exporting attestation manifest sha256:57c784b634b0e568698cf6fd562dbc34fafe9e048a4c2a36eb1ac961095e5a15 0.2s done
+#15 exporting manifest list sha256:48b07125906b85919ffa554066ed0acdce4317e2335a7494276b8e8544ce79e2 0.1s done
+#15 naming to docker.io/library/croc-multirelay-demo:latest 0.0s done
+#15 unpacking to docker.io/library/croc-multirelay-demo:latest 1.4s done
+#15 DONE 4.1s
+
+#13 [link-b-slow] exporting to image
+#13 unpacking to docker.io/library/croc-multirelay-demo:latest 1.5s done
+#13 DONE 4.2s
+
+#16 [relay-a] exporting to image
+#16 exporting layers 1.7s done
+#16 exporting manifest sha256:ed667c76bcc92e7355bdb8fc98daae70e1c814f72831d2f5ac6659cd45cbf979 0.2s done
+#16 exporting config sha256:4b99fd0d99dee55db49ff64a9745556cb679d0cce7315d0cc53d987ac39510e5 0.2s done
+#16 exporting attestation manifest sha256:6e9cfdac7d0e6ac24c41fe896c32dfeef0fd629a8375df0850815b27e702edc1 0.2s done
+#16 exporting manifest list sha256:ba8afe2357fc24232bcb6c0c83271e12a5cee7b6a976e3d8fbb3e1d303414175 0.1s done
+#16 naming to docker.io/library/croc-multirelay-demo:latest 0.1s done
+#16 unpacking to docker.io/library/croc-multirelay-demo:latest 1.6s done
+#16 DONE 4.3s
+
+#17 [link-a] exporting to image
+#17 exporting layers 1.7s done
+#17 exporting manifest sha256:dfdacd40d7278cabdceac2533de759d5afad7b7fd2038b637bf83334e09fa28d 0.2s done
+#17 exporting config sha256:35c308c3c6a198f95bc8ba0cbc07ad33dff8137e0f9a29c69fbd7d2d98b1f42e 0.2s done
+#17 exporting attestation manifest sha256:b3672e7575f0cec6f70214a8d5fe8304a7b0746ad073e0252d9541f5b692d566 0.2s done
+#17 exporting manifest list sha256:a2b51184949bd7b2d67cba7a1584a7d26d3f8a13f6db116c8423dba4daf17d7e 0.2s done
+#17 naming to docker.io/library/croc-multirelay-demo:latest 0.0s done
+#17 unpacking to docker.io/library/croc-multirelay-demo:latest 1.7s done
+#17 DONE 4.5s
+
+#18 [relay-b] exporting to image
+#18 exporting layers 1.7s done
+#18 exporting manifest sha256:c2aa1c27e5f4dd4f1f18fa1538d37b0093bf9c5d375826f2149f302c7c0abb15 0.2s done
+#18 exporting config sha256:bf9f01cc6f2854af6e813caffb65aa5a715c096444c9f5acf89b08542509d831 0.2s done
+#18 exporting attestation manifest sha256:5eb7fd350c57ca0e64448216e09608dc84f8aefa0e0891accb6b4ea289e31643 0.2s done
+#18 exporting manifest list sha256:58f1691c10d584538d3f0f79ace53b83cf5ba3a35c6aa25e8baeae753d57d5f8 0.1s done
+#18 naming to docker.io/library/croc-multirelay-demo:latest 0.1s done
+#18 unpacking to docker.io/library/croc-multirelay-demo:latest 1.8s done
+#18 DONE 4.6s
+
+#19 [link-shared] resolving provenance for metadata file
+#19 ...
+
+#20 [relay-a] resolving provenance for metadata file
+#20 DONE 0.4s
+
+#21 [relay-b] resolving provenance for metadata file
+#21 DONE 0.2s
+
+#22 [link-b] resolving provenance for metadata file
+#22 DONE 0.6s
+
+#23 [link-a] resolving provenance for metadata file
+#23 DONE 0.4s
+
+#19 [link-shared] resolving provenance for metadata file
+#19 DONE 0.6s
+
+#24 [link-b-slow] resolving provenance for metadata file
+#24 DONE 0.1s
+ Image croc-multirelay-demo Built 
+ Image croc-multirelay-demo Built 
+ Image croc-multirelay-demo Built 
+ Image croc-multirelay-demo Built 
+ Image croc-multirelay-demo Built 
+ Image croc-multirelay-demo Built 
+exit code: 0
+=== bench
+ Network croc-multirelay_net-a Creating 
+ Network croc-multirelay_client Creating 
+ Network croc-multirelay_net-b Creating 
+ Network croc-multirelay_net-a Created 
+ Container croc-multirelay-relay-a-1 Creating 
+ Network croc-multirelay_net-b Created 
+ Container croc-multirelay-relay-b-1 Creating 
+ Network croc-multirelay_client Created 
+ Container croc-multirelay-relay-a-1 Created 
+ Container croc-multirelay-link-a-1 Creating 
+ Container croc-multirelay-relay-b-1 Created 
+ Container croc-multirelay-link-b-slow-1 Creating 
+ Container croc-multirelay-link-shared-1 Creating 
+ Container croc-multirelay-link-b-1 Creating 
+ Container croc-multirelay-link-a-1 Created 
+ Container croc-multirelay-link-b-slow-1 Created 
+ Container croc-multirelay-link-shared-1 Created 
+ Container croc-multirelay-link-b-1 Created 
+ Container croc-multirelay-relay-a-1 Starting 
+ Container croc-multirelay-relay-b-1 Starting 
+ Container croc-multirelay-relay-a-1 Started 
+ Container croc-multirelay-link-a-1 Starting 
+ Container croc-multirelay-relay-b-1 Started 
+ Container croc-multirelay-link-b-1 Starting 
+ Container croc-multirelay-link-b-slow-1 Starting 
+ Container croc-multirelay-link-shared-1 Starting 
+ Container croc-multirelay-link-b-1 Started 
+ Container croc-multirelay-link-a-1 Started 
+ Container croc-multirelay-link-b-slow-1 Started 
+ Container croc-multirelay-link-shared-1 Started 
+ Container croc-multirelay-bench-run-36cd27e2a5f1 Creating 
+ Container croc-multirelay-bench-run-36cd27e2a5f1 Created 
+file: 20 MB random data, sha256 c453366ab31bb6ef
+
+=== 1 relay (goc): --relay link-a:9009
+    16.5 s, 1.21 MB/s, file identical: true
+
+=== 2 relay khac mang: --relay link-a:9009 --relays link-b:9009
+    8.5 s, 2.35 MB/s, file identical: true
+    relay                    lanes         sent   share    avg speed
+    link-a:9009                  4      10.0 MB   50.0%      1.2 MB/s
+    link-b:9009                  4      10.0 MB   50.0%      1.2 MB/s
+
+=== 2 relay cung mang: --relay link-shared:9009 --relays link-shared:9109
+    16.5 s, 1.21 MB/s, file identical: true
+    relay                    lanes         sent   share    avg speed
+    link-shared:9009             4      10.0 MB   50.2%      0.6 MB/s
+    link-shared:9109             4       9.9 MB   49.8%      0.6 MB/s
+
+=== 2 relay, B cham hon: --relay link-a:9009 --relays link-b-slow:9009
+    14.1 s, 1.42 MB/s, file identical: true
+    relay                    lanes         sent   share    avg speed
+    link-a:9009                  4      16.6 MB   83.1%      1.2 MB/s
+    link-b-slow:9009             4       3.4 MB   16.9%      0.2 MB/s
+
+=== summary
+scenario                          time      speed    file ok
+1 relay (goc)                   16.5 s  1.21 MB/s       true
+2 relay khac mang                8.5 s  2.35 MB/s       true
+2 relay cung mang               16.5 s  1.21 MB/s       true
+2 relay, B cham hon             14.1 s  1.42 MB/s       true
+exit code: 0
+=== don dep
+ Container croc-multirelay-link-b-1 Stopping 
+ Container croc-multirelay-link-shared-1 Stopping 
+ Container croc-multirelay-link-b-slow-1 Stopping 
+ Container croc-multirelay-link-a-1 Stopping 
+ Container croc-multirelay-link-b-slow-1 Stopped 
+ Container croc-multirelay-link-b-slow-1 Removing 
+ Container croc-multirelay-link-b-slow-1 Removed 
+ Container croc-multirelay-link-b-1 Stopped 
+ Container croc-multirelay-link-b-1 Removing 
+ Container croc-multirelay-link-shared-1 Stopped 
+ Container croc-multirelay-link-shared-1 Removing 
+ Container croc-multirelay-link-a-1 Stopped 
+ Container croc-multirelay-link-a-1 Removing 
+ Container croc-multirelay-link-b-1 Removed 
+ Container croc-multirelay-link-shared-1 Removed 
+ Container croc-multirelay-relay-b-1 Stopping 
+ Container croc-multirelay-link-a-1 Removed 
+ Container croc-multirelay-relay-a-1 Stopping 
+ Container croc-multirelay-relay-b-1 Stopped 
+ Container croc-multirelay-relay-b-1 Removing 
+ Container croc-multirelay-relay-a-1 Stopped 
+ Container croc-multirelay-relay-a-1 Removing 
+ Container croc-multirelay-relay-b-1 Removed 
+ Container croc-multirelay-relay-a-1 Removed 
+ Network croc-multirelay_net-b Removing 
+ Network croc-multirelay_net-a Removing 
+ Network croc-multirelay_client Removing 
+ Network croc-multirelay_client Removed 
+ Network croc-multirelay_net-b Removed 
+ Network croc-multirelay_net-a Removed 
+exit code: 0
+=== Xong 12/07/2026 19:26:29

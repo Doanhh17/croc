@@ -1,0 +1,4 @@
+.git
+*.exe
+croc
+demo/*.md

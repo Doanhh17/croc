@@ -10,7 +10,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
+	// [multi-relay] CŨ (đã thay/bỏ):
+	// "math"
 	"net"
 	"os"
 	"os/exec"
@@ -37,6 +38,7 @@ import (
 	"github.com/schollz/croc/v10/src/crypt"
 	"github.com/schollz/croc/v10/src/message"
 	"github.com/schollz/croc/v10/src/models"
+	"github.com/schollz/croc/v10/src/multirelay" // [multi-relay] MỚI
 	"github.com/schollz/croc/v10/src/tcp"
 	"github.com/schollz/croc/v10/src/utils"
 )
@@ -61,13 +63,16 @@ func Debug(debug bool) {
 
 // Options specifies user specific options
 type Options struct {
-	IsSender          bool
-	SharedSecret      string
-	RoomName          string
-	Debug             bool
-	RelayAddress      string
-	RelayAddress6     string
-	RelayPorts        []string
+	IsSender      bool
+	SharedSecret  string
+	RoomName      string
+	Debug         bool
+	RelayAddress  string
+	RelayAddress6 string
+	RelayPorts    []string
+	// [multi-relay] MỚI ↓
+	ExtraRelays []string // more relays used in parallel; sender and recipient must list the same ones
+	// [multi-relay] HẾT
 	RelayPassword     string
 	Stdout            bool
 	NoPrompt          bool
@@ -138,6 +143,16 @@ type Client struct {
 	// tcp connections
 	conn []*comm.Comm
 
+	// [multi-relay] MỚI ↓
+	// multi-relay: one lane per (relay, port) data connection
+	endpoints      []multirelay.Endpoint
+	job            *sendJob           // sender: the file being sent right now
+	useAcks        bool               // sender: recipient acknowledges every chunk
+	sendAcks       bool               // recipient: acknowledge every chunk
+	receivedBlocks map[int64]struct{} // recipient: blocks of the current file already written
+	directPeer     bool               // connected straight to the other computer, so extra relays do not apply
+
+	// [multi-relay] HẾT
 	bar             *progressbar.ProgressBar
 	longestFilename int
 	firstSend       bool
@@ -181,6 +196,9 @@ type RemoteFileRequest struct {
 	CurrentFileChunkRanges    []int64
 	FilesToTransferCurrentNum int
 	MachineID                 string
+	// [multi-relay] MỚI ↓
+	MultiRelayAcks bool `json:",omitempty"` // recipient will acknowledge every chunk
+	// [multi-relay] HẾT
 }
 
 // SenderInfo lists the files to be transferred
@@ -193,6 +211,9 @@ type SenderInfo struct {
 	SendingText            bool
 	NoCompress             bool
 	HashAlgorithm          string
+	// [multi-relay] MỚI ↓
+	MultiRelayAcks bool `json:",omitempty"` // sender can use chunk acknowledgements
+	// [multi-relay] HẾT
 }
 
 // New establishes a new connection for transferring files between two instances.
@@ -680,6 +701,11 @@ func (c *Client) Send(filesInfo []FileInfo, emptyFoldersToTransfer []FileInfo, t
 	if c.Options.RelayAddress != models.DEFAULT_RELAY && !c.Options.OnlyLocal {
 		flags.WriteString("--relay " + c.Options.RelayAddress + " ")
 	}
+	// [multi-relay] MỚI ↓
+	if len(c.Options.ExtraRelays) > 0 && !c.Options.OnlyLocal {
+		flags.WriteString("--relays " + strings.Join(c.Options.ExtraRelays, ",") + " ")
+	}
+	// [multi-relay] HẾT
 	if c.Options.RelayPassword != models.DEFAULT_PASSPHRASE {
 		flags.WriteString("--pass " + c.Options.RelayPassword + " ")
 	}
@@ -989,6 +1015,7 @@ func (c *Client) Receive() (err error) {
 		log.Debugf("discoveries: %+v", discoveries)
 		log.Debug("establishing connection")
 	}
+	c.directPeer = usingLocal || isIPset || c.Options.OnlyLocal // [multi-relay] MỚI
 	var banner string
 	durations := []time.Duration{200 * time.Millisecond, 5 * time.Second}
 	err = fmt.Errorf("found no addresses to connect")
@@ -1129,6 +1156,7 @@ func (c *Client) Receive() (err error) {
 				// reset to the local port
 				banner = banner2
 				c.Options.RelayAddress = serverTry
+				c.directPeer = true // [multi-relay] MỚI
 				c.ExternalIP = externalIP
 				c.conn[0].Close()
 				c.conn[0] = nil
@@ -1160,6 +1188,11 @@ func (c *Client) Receive() (err error) {
 }
 
 func (c *Client) transfer() (err error) {
+	// [multi-relay] MỚI ↓
+	// the data connections are not needed once the transfer is over; closing
+	// them also stops the sender's acknowledgement readers
+	defer c.closeDataConns()
+	// [multi-relay] HẾT
 	// connect to the server
 
 	// quit with c.quit <- true
@@ -1305,6 +1338,7 @@ func (c *Client) processMessageFileInfo(m message.Message) (done bool, err error
 	c.Options.SendingText = senderInfo.SendingText
 	c.Options.NoCompress = senderInfo.NoCompress
 	c.Options.HashAlgorithm = senderInfo.HashAlgorithm
+	c.sendAcks = senderInfo.MultiRelayAcks // [multi-relay] MỚI
 	c.EmptyFoldersToTransfer = senderInfo.EmptyFoldersToTransfer
 	c.TotalNumberFolders = senderInfo.TotalNumberFolders
 	c.FilesToTransfer = senderInfo.FilesToTransfer
@@ -1498,40 +1532,86 @@ func (c *Client) processMessagePake(m message.Message) (err error) {
 	}
 	log.Debugf("generated key = %+x with salt %x", c.Key, salt)
 
-	// connects to the other ports of the server for transfer
+	// [multi-relay] CŨ (đã thay/bỏ):
+	// // connects to the other ports of the server for transfer
+	// [multi-relay] MỚI ↓
+	// connects to the other ports of the server(s) for transfer
+	endpoints, errEndpoints := c.dataEndpoints()
+	if errEndpoints != nil {
+		return errEndpoints
+	}
+	if len(endpoints)+1 > len(c.conn) {
+		// one slot for the control channel plus one per data lane
+		grown := make([]*comm.Comm, len(endpoints)+1)
+		copy(grown, c.conn)
+		c.conn = grown
+	}
+	c.endpoints = endpoints
+	connectErrs := make([]error, len(endpoints))
+	// [multi-relay] HẾT
 	var wg sync.WaitGroup
-	wg.Add(len(c.Options.RelayPorts))
-	for i := 0; i < len(c.Options.RelayPorts); i++ {
-		log.Debugf("port: [%s]", c.Options.RelayPorts[i])
+	// [multi-relay] CŨ (đã thay/bỏ):
+	// wg.Add(len(c.Options.RelayPorts))
+	// for i := 0; i < len(c.Options.RelayPorts); i++ {
+	//     log.Debugf("port: [%s]", c.Options.RelayPorts[i])
+	// [multi-relay] MỚI ↓
+	wg.Add(len(endpoints))
+	for i := range endpoints {
+		// [multi-relay] HẾT
 		go func(j int) {
 			defer wg.Done()
-			var host string
-			if c.Options.RelayAddress == "127.0.0.1" {
-				host = c.Options.RelayAddress
-			} else {
-				host, _, err = net.SplitHostPort(c.Options.RelayAddress)
-				if err != nil {
-					log.Errorf("bad relay address %s", c.Options.RelayAddress)
-					return
-				}
-			}
-			server := net.JoinHostPort(host, c.Options.RelayPorts[j])
+			// [multi-relay] CŨ (đã thay/bỏ):
+			// var host string
+			// if c.Options.RelayAddress == "127.0.0.1" {
+			//     host = c.Options.RelayAddress
+			// } else {
+			//     host, _, err = net.SplitHostPort(c.Options.RelayAddress)
+			//     if err != nil {
+			//         log.Errorf("bad relay address %s", c.Options.RelayAddress)
+			//         return
+			//     }
+			// }
+			// server := net.JoinHostPort(host, c.Options.RelayPorts[j])
+			// [multi-relay] MỚI ↓
+			server := endpoints[j].Address
+			// [multi-relay] HẾT
 			log.Debugf("connecting to %s", server)
-			c.conn[j+1], _, _, err = tcp.ConnectToTCPServer(
+			// [multi-relay] CŨ (đã thay/bỏ):
+			// c.conn[j+1], _, _, err = tcp.ConnectToTCPServer(
+			// [multi-relay] MỚI ↓
+			c.conn[j+1], _, _, connectErrs[j] = tcp.ConnectToTCPServer(
+				// [multi-relay] HẾT
 				server,
 				c.Options.RelayPassword,
 				fmt.Sprintf("%s-%d", c.Options.RoomName, j),
 			)
-			if err != nil {
-				panic(err)
+			// [multi-relay] CŨ (đã thay/bỏ):
+			// if err != nil {
+			//     panic(err)
+			// [multi-relay] MỚI ↓
+			if connectErrs[j] != nil {
+				connectErrs[j] = fmt.Errorf("could not connect to %s: %w", server, connectErrs[j])
+				return
+				// [multi-relay] HẾT
 			}
 			log.Debugf("connected to %s", server)
 			if !c.Options.IsSender {
 				go c.receiveData(j)
+				// [multi-relay] MỚI ↓
+			} else {
+				go c.readAcks(j)
+				// [multi-relay] HẾT
 			}
 		}(i)
 	}
 	wg.Wait()
+	// [multi-relay] MỚI ↓
+	for _, errConnect := range connectErrs {
+		if errConnect != nil {
+			return errConnect
+		}
+	}
+	// [multi-relay] HẾT
 	if !c.Options.IsSender {
 		log.Debug("sending external IP")
 		err = message.Send(c.conn[0], c.Key, message.Message{
@@ -1612,6 +1692,7 @@ func (c *Client) processMessage(payload []byte) (done bool, err error) {
 			return
 		}
 		c.FilesToTransferCurrentNum = remoteFile.FilesToTransferCurrentNum
+		c.useAcks = remoteFile.MultiRelayAcks // [multi-relay] MỚI
 		c.CurrentFileChunkRanges = remoteFile.CurrentFileChunkRanges
 		c.CurrentFileChunks = utils.ChunkRangesToChunks(c.CurrentFileChunkRanges)
 		log.Debugf("current file chunks: %+v", c.CurrentFileChunks)
@@ -1636,6 +1717,9 @@ func (c *Client) processMessage(payload []byte) (done bool, err error) {
 			}
 		}
 	case message.TypeCloseSender:
+		// [multi-relay] MỚI ↓
+		c.stopSending() // the recipient has the whole file
+		// [multi-relay] HẾT
 		c.bar.Finish()
 		log.Debug("close-sender received...")
 		c.Step4FileTransferred = false
@@ -1673,6 +1757,7 @@ func (c *Client) updateIfSenderChannelSecured() (err error) {
 			SendingText:            c.Options.SendingText,
 			NoCompress:             c.Options.NoCompress,
 			HashAlgorithm:          c.Options.HashAlgorithm,
+			MultiRelayAcks:         true, // [multi-relay] MỚI
 		})
 		if err != nil {
 			log.Error(err)
@@ -1770,13 +1855,20 @@ func (c *Client) recipientGetFileReady(finished bool) (err error) {
 		return
 	}
 
+	c.mutex.Lock() // [multi-relay] MỚI
 	c.TotalSent = 0
+	// [multi-relay] MỚI ↓
+	c.TotalChunksTransferred = 0
+	c.receivedBlocks = make(map[int64]struct{})
+	// [multi-relay] HẾT
 	c.CurrentFileIsClosed = false
+	c.mutex.Unlock() // [multi-relay] MỚI
 	machID, _ := machineid.ID()
 	bRequest, _ := json.Marshal(RemoteFileRequest{
 		CurrentFileChunkRanges:    c.CurrentFileChunkRanges,
 		FilesToTransferCurrentNum: c.FilesToTransferCurrentNum,
 		MachineID:                 machID,
+		MultiRelayAcks:            c.sendAcks, // [multi-relay] MỚI
 	})
 	log.Debug("converting to chunk range")
 	c.CurrentFileChunks = utils.ChunkRangesToChunks(c.CurrentFileChunkRanges)
@@ -2039,10 +2131,14 @@ func (c *Client) updateState() (err error) {
 		if err != nil {
 			return
 		}
-		for i := 0; i < len(c.Options.RelayPorts); i++ {
-			log.Debugf("starting sending over comm %d", i)
-			go c.sendData(i)
-		}
+		// [multi-relay] CŨ (đã thay/bỏ):
+		// for i := 0; i < len(c.Options.RelayPorts); i++ {
+		//     log.Debugf("starting sending over comm %d", i)
+		//     go c.sendData(i)
+		// }
+		// [multi-relay] MỚI ↓
+		c.startSending()
+		// [multi-relay] HẾT
 	}
 	return
 }
@@ -2147,9 +2243,22 @@ func (c *Client) receiveData(i int) {
 		if err != nil {
 			panic(err)
 		}
-		c.bar.Add(len(data[8:]))
-		c.TotalSent += int64(len(data[8:]))
-		c.TotalChunksTransferred++
+		// [multi-relay] CŨ (đã thay/bỏ):
+		// c.bar.Add(len(data[8:]))
+		// c.TotalSent += int64(len(data[8:]))
+		// c.TotalChunksTransferred++
+		// [multi-relay] MỚI ↓
+		// a chunk can arrive twice (resent after a relay failed), so only
+		// count blocks that are new
+		newBytes, newBlocks := c.markReceived(positionInt64, len(data[8:]))
+		c.bar.Add(newBytes)
+		c.TotalSent += int64(newBytes)
+		c.TotalChunksTransferred += newBlocks
+		if c.sendAcks {
+			// tell the sender this chunk arrived; it measures the lane with it
+			c.sendAck(i, positionInt64, len(data[8:]))
+		}
+		// [multi-relay] HẾT
 		// log.Debug(len(c.CurrentFileChunks), c.TotalChunksTransferred, c.TotalSent, c.FilesToTransfer[c.FilesToTransferCurrentNum].Size)
 
 		if !c.CurrentFileIsClosed && (c.TotalChunksTransferred == len(c.CurrentFileChunks) || c.TotalSent == c.FilesToTransfer[c.FilesToTransferCurrentNum].Size) {
@@ -2180,7 +2289,356 @@ func (c *Client) receiveData(i int) {
 	}
 }
 
-func (c *Client) sendData(i int) {
+// [multi-relay] CŨ (đã thay/bỏ): hàm sendData gốc chia chunk xoay vòng cứng
+// (chunk thứ k đi qua kết nối k mod số cổng, cỡ cố định 32 KB).
+// func (c *Client) sendData(i int) {
+//     defer func() {
+//         if r := recover(); r != nil {
+//             if c.stop.gui {
+//                 log.Errorf("panic: %v", r)
+//                 c.stop.Cancel()
+//             } else {
+//                 panic(r)
+//             }
+//         }
+//         log.Debugf("finished with %d", i)
+//         c.numfinished++
+//         if c.numfinished == len(c.Options.RelayPorts) {
+//             log.Debug("closing file")
+//             if err := c.fread.Close(); err != nil {
+//                 log.Errorf("error closing file: %v", err)
+//             }
+//         }
+//     }()
+//
+//     var readingPos int64
+//     pos := uint64(0)
+//     curi := float64(0)
+//     for {
+//         if err := c.ctxErr(); err != nil {
+//             log.Tracef("stopping send %d: %v", i, err)
+//             return
+//         }
+//         // Read file
+//         var n int
+//         var errRead error
+//         if math.Mod(curi, float64(len(c.Options.RelayPorts))) == float64(i) {
+//             data := make([]byte, models.TCP_BUFFER_SIZE/2)
+//             n, errRead = c.fread.ReadAt(data, readingPos)
+//             if c.limiter != nil {
+//                 r := c.limiter.ReserveN(time.Now(), n)
+//                 log.Debugf("Limiting Upload for %d", r.Delay())
+//                 time.Sleep(r.Delay())
+//             }
+//             if n > 0 {
+//                 // check to see if this is a chunk that the recipient wants
+//                 usableChunk := true
+//                 c.mutex.Lock()
+//                 if len(c.chunkMap) != 0 {
+//                     if _, ok := c.chunkMap[pos]; !ok {
+//                         usableChunk = false
+//                     } else {
+//                         delete(c.chunkMap, pos)
+//                     }
+//                 }
+//                 c.mutex.Unlock()
+//                 if usableChunk {
+//                     // log.Debugf("sending chunk %d", pos)
+//                     posByte := make([]byte, 8)
+//                     binary.LittleEndian.PutUint64(posByte, pos)
+//                     var err error
+//                     var dataToSend []byte
+//                     if c.Options.NoCompress {
+//                         dataToSend, err = crypt.Encrypt(
+//                             append(posByte, data[:n]...),
+//                             c.Key,
+//                         )
+//                     } else {
+//                         dataToSend, err = crypt.Encrypt(
+//                             compress.Compress(
+//                                 append(posByte, data[:n]...),
+//                             ),
+//                             c.Key,
+//                         )
+//                     }
+//                     if err != nil {
+//                         panic(err)
+//                     }
+//
+//                     err = c.conn[i+1].Send(dataToSend)
+//                     if err != nil {
+//                         panic(err)
+//                     }
+//                     c.bar.Add(n)
+//                     c.TotalSent += int64(n)
+//                     // time.Sleep(100 * time.Millisecond)
+//                 }
+//             }
+//         }
+//
+//         if n == 0 {
+//             n = models.TCP_BUFFER_SIZE / 2
+//         }
+//         readingPos += int64(n)
+//         curi++
+//         pos += uint64(n)
+//
+//         if errRead != nil {
+//             if errRead == io.EOF {
+//                 break
+//             }
+//             panic(errRead)
+//         }
+//     }
+// }
+
+// [multi-relay] MỚI ↓ phần gửi mới: mọi kết nối lấy chunk từ một hàng đợi chung,
+// cỡ chunk theo tốc độ đo được của từng kết nối, người nhận xác nhận (ACK) từng
+// chunk để đo tốc độ thật và gửi lại khi một relay chết (xem src/multirelay).
+// dataEndpoints lists every relay port that carries file data. Extra relays
+// only apply when going through relays: a direct connection to the other
+// computer (LAN, --ip, --local) is its own relay by definition.
+func (c *Client) dataEndpoints() ([]multirelay.Endpoint, error) {
+	extras := c.Options.ExtraRelays
+	if c.directPeer || c.Options.RelayAddress == "127.0.0.1" {
+		extras = nil
+	}
+	return multirelay.BuildEndpoints(c.Options.RelayAddress, extras, c.Options.RelayPorts)
+}
+
+const blockSize = models.TCP_BUFFER_SIZE / 2 // 32 KiB, croc's unit of resume
+
+// markReceived records the 32 KiB blocks covered by a chunk and returns how
+// many bytes and blocks were not received before. Must hold c.mutex.
+func (c *Client) markReceived(offset int64, n int) (newBytes, newBlocks int) {
+	if c.receivedBlocks == nil {
+		c.receivedBlocks = make(map[int64]struct{})
+	}
+	end := offset + int64(n)
+	for b := offset; b < end; b += blockSize {
+		if _, seen := c.receivedBlocks[b]; seen {
+			continue
+		}
+		c.receivedBlocks[b] = struct{}{}
+		newBlocks++
+		if b+blockSize > end {
+			newBytes += int(end - b)
+		} else {
+			newBytes += blockSize
+		}
+	}
+	return
+}
+
+// An acknowledgement is sent back by the recipient on the data connection
+// that carried the chunk: file number, offset and length, encrypted.
+func (c *Client) sendAck(lane int, offset int64, n int) {
+	ack := make([]byte, 16)
+	binary.LittleEndian.PutUint32(ack[0:4], uint32(c.FilesToTransferCurrentNum))
+	binary.LittleEndian.PutUint64(ack[4:12], uint64(offset))
+	binary.LittleEndian.PutUint32(ack[12:16], uint32(n))
+	enc, err := crypt.Encrypt(ack, c.Key)
+	if err == nil {
+		err = c.conn[lane+1].Send(enc)
+	}
+	if err != nil {
+		log.Debugf("could not acknowledge chunk on lane %d: %v", lane, err)
+	}
+}
+
+// readAcks runs on the sender for the whole session, one per data
+// connection, and hands every acknowledgement to the file being sent.
+func (c *Client) readAcks(lane int) {
+	for {
+		data, err := c.conn[lane+1].Receive()
+		if err != nil {
+			c.mutex.Lock()
+			job := c.job
+			c.mutex.Unlock()
+			if job != nil {
+				job.laneDown(lane, err)
+			}
+			return
+		}
+		if bytes.Equal(data, []byte{1}) {
+			continue // relay keep-alive
+		}
+		plain, err := crypt.Decrypt(data, c.Key)
+		if err != nil || len(plain) != 16 {
+			log.Debugf("ignoring bad acknowledgement on lane %d", lane)
+			continue
+		}
+		file := int(binary.LittleEndian.Uint32(plain[0:4]))
+		offset := int64(binary.LittleEndian.Uint64(plain[4:12]))
+		c.mutex.Lock()
+		job := c.job
+		c.mutex.Unlock()
+		if job != nil && job.file == file {
+			job.acked(lane, offset, time.Now())
+		}
+	}
+}
+
+// sendJob is everything about sending one file. Each file gets its own job,
+// so late acknowledgements or slow goroutines of a finished file can never
+// touch the next one.
+type sendJob struct {
+	c         *Client
+	file      int
+	fread     *os.File
+	sched     *multirelay.Scheduler
+	lanes     []*multirelay.Lane
+	useAcks   bool
+	mu        sync.Mutex
+	pending   []map[int64]sentChunk // per lane: chunks sent, waiting for an ack
+	lastAck   []time.Time           // per lane: when the previous ack arrived
+	delivered []int64               // per lane: bytes acknowledged so far
+	finished  int
+}
+
+// sentChunk remembers what the lane had delivered when the chunk was sent, so
+// that its ack yields a delivery-rate sample even when chunks overlap in flight.
+type sentChunk struct {
+	chunk     multirelay.Chunk
+	from      time.Time // start of the measurement
+	delivered int64     // lane's delivered bytes at that moment
+}
+
+// startSending creates the job for the current file and starts one sender per
+// data connection (lane). All lanes pull from the same queue, so a faster
+// lane, on any relay, automatically carries more of the file.
+func (c *Client) startSending() {
+	window := 0
+	if c.useAcks {
+		// a lane may only have 2 chunks on the way; the recipient's ack frees
+		// a slot, so a slow lane cannot hoard the end of the file
+		window = 2
+	}
+	job := &sendJob{
+		c:       c,
+		file:    c.FilesToTransferCurrentNum,
+		fread:   c.fread,
+		useAcks: c.useAcks,
+		sched: multirelay.New(multirelay.Config{
+			FileSize:  c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
+			BlockSize: blockSize,
+			Window:    window,
+			Wanted:    c.recipientWantsBlock,
+		}),
+		pending:   make([]map[int64]sentChunk, len(c.endpoints)),
+		lastAck:   make([]time.Time, len(c.endpoints)),
+		delivered: make([]int64, len(c.endpoints)),
+	}
+	for i, ep := range c.endpoints {
+		job.lanes = append(job.lanes, job.sched.AddLane(ep.Relay))
+		job.pending[i] = make(map[int64]sentChunk)
+	}
+	c.mutex.Lock()
+	c.job = job
+	c.mutex.Unlock()
+	for i := range c.endpoints {
+		log.Debugf("starting sending over comm %d (%s)", i, c.endpoints[i].Address)
+		go c.sendData(job, i)
+	}
+}
+
+// closeDataConns closes every data connection (not the control channel).
+func (c *Client) closeDataConns() {
+	for i := 1; i < len(c.conn); i++ {
+		if c.conn[i] != nil {
+			c.conn[i].Close()
+		}
+	}
+}
+
+// stopSending ends the current job, e.g. when the recipient has everything.
+func (c *Client) stopSending() {
+	c.mutex.Lock()
+	job := c.job
+	c.mutex.Unlock()
+	if job != nil {
+		job.sched.Stop()
+	}
+}
+
+// recipientWantsBlock tells the scheduler whether the recipient still needs the
+// block at offset (on a resume it already has the others).
+func (c *Client) recipientWantsBlock(offset int64) bool {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	if len(c.chunkMap) == 0 {
+		return true
+	}
+	_, ok := c.chunkMap[uint64(offset)]
+	return ok
+}
+
+// sent records a chunk handed to lane i. If other chunks are already on the
+// way, the measurement starts at the previous ack, otherwise at sending time.
+func (j *sendJob) sent(i int, c multirelay.Chunk, now time.Time) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	from := now
+	if len(j.pending[i]) > 0 && !j.lastAck[i].IsZero() {
+		from = j.lastAck[i]
+	}
+	j.pending[i][c.Offset] = sentChunk{chunk: c, from: from, delivered: j.delivered[i]}
+}
+
+// acked is called when the recipient confirms the chunk at offset on lane i.
+// Speed sample = bytes the lane delivered since the chunk was sent, divided
+// by the time that took (a delivery-rate sample, as in TCP BBR).
+func (j *sendJob) acked(i int, offset int64, now time.Time) {
+	j.mu.Lock()
+	sc, ok := j.pending[i][offset]
+	if !ok {
+		j.mu.Unlock()
+		return
+	}
+	delete(j.pending[i], offset)
+	j.delivered[i] += int64(sc.chunk.Length)
+	j.lastAck[i] = now
+	deliveredSince := j.delivered[i] - sc.delivered
+	j.mu.Unlock()
+	// Done measures Length/elapsed; scale elapsed so that equals deliveredSince/(now-from)
+	elapsed := time.Duration(float64(now.Sub(sc.from)) * float64(sc.chunk.Length) / float64(deliveredSince))
+	j.lanes[i].Done(sc.chunk, elapsed)
+}
+
+// laneDown hands every unacknowledged chunk of lane i back to the queue.
+func (j *sendJob) laneDown(i int, cause error) {
+	j.mu.Lock()
+	lost := j.pending[i]
+	j.pending[i] = make(map[int64]sentChunk)
+	j.mu.Unlock()
+	if len(lost) > 0 {
+		log.Warnf("connection to %s (lane %d) failed, resending %d chunk(s) elsewhere: %v", j.c.endpoints[i].Relay, i, len(lost), cause)
+	}
+	for _, sc := range lost {
+		j.lanes[i].Fail(sc.chunk)
+	}
+}
+
+// throttle waits as needed to respect --throttleUpload for n bytes.
+func (c *Client) throttle(n int) {
+	if c.limiter == nil {
+		return
+	}
+	burst := c.limiter.Burst()
+	for n > 0 {
+		step := n
+		if step > burst {
+			step = burst
+		}
+		r := c.limiter.ReserveN(time.Now(), step)
+		log.Debugf("Limiting Upload for %d", r.Delay())
+		time.Sleep(r.Delay())
+		n -= step
+	}
+}
+
+func (c *Client) sendData(job *sendJob, i int) {
+	lane := job.lanes[i]
 	defer func() {
 		if r := recover(); r != nil {
 			if c.stop.gui {
@@ -2191,95 +2649,89 @@ func (c *Client) sendData(i int) {
 			}
 		}
 		log.Debugf("finished with %d", i)
-		c.numfinished++
-		if c.numfinished == len(c.Options.RelayPorts) {
+		job.mu.Lock()
+		job.finished++
+		allFinished := job.finished == len(job.lanes)
+		job.mu.Unlock()
+		if allFinished {
 			log.Debug("closing file")
-			if err := c.fread.Close(); err != nil {
+			if err := job.fread.Close(); err != nil {
 				log.Errorf("error closing file: %v", err)
+			}
+			if stats := job.sched.Report(); len(stats) > 1 && !c.Options.Quiet && !c.Options.SendingText {
+				fmt.Fprint(os.Stderr, "\n"+multirelay.FormatReport(stats))
 			}
 		}
 	}()
 
-	var readingPos int64
-	pos := uint64(0)
-	curi := float64(0)
 	for {
 		if err := c.ctxErr(); err != nil {
 			log.Tracef("stopping send %d: %v", i, err)
+			job.sched.Stop()
 			return
 		}
-		// Read file
-		var n int
-		var errRead error
-		if math.Mod(curi, float64(len(c.Options.RelayPorts))) == float64(i) {
-			data := make([]byte, models.TCP_BUFFER_SIZE/2)
-			n, errRead = c.fread.ReadAt(data, readingPos)
-			if c.limiter != nil {
-				r := c.limiter.ReserveN(time.Now(), n)
-				log.Debugf("Limiting Upload for %d", r.Delay())
-				time.Sleep(r.Delay())
+		chunk, ok := lane.Next()
+		if !ok {
+			// nothing left for this lane; fail loudly if the file cannot be completed
+			if err := job.sched.Err(); err != nil {
+				panic(err)
 			}
-			if n > 0 {
-				// check to see if this is a chunk that the recipient wants
-				usableChunk := true
-				c.mutex.Lock()
-				if len(c.chunkMap) != 0 {
-					if _, ok := c.chunkMap[pos]; !ok {
-						usableChunk = false
-					} else {
-						delete(c.chunkMap, pos)
-					}
-				}
-				c.mutex.Unlock()
-				if usableChunk {
-					// log.Debugf("sending chunk %d", pos)
-					posByte := make([]byte, 8)
-					binary.LittleEndian.PutUint64(posByte, pos)
-					var err error
-					var dataToSend []byte
-					if c.Options.NoCompress {
-						dataToSend, err = crypt.Encrypt(
-							append(posByte, data[:n]...),
-							c.Key,
-						)
-					} else {
-						dataToSend, err = crypt.Encrypt(
-							compress.Compress(
-								append(posByte, data[:n]...),
-							),
-							c.Key,
-						)
-					}
-					if err != nil {
-						panic(err)
-					}
-
-					err = c.conn[i+1].Send(dataToSend)
-					if err != nil {
-						panic(err)
-					}
-					c.bar.Add(n)
-					c.TotalSent += int64(n)
-					// time.Sleep(100 * time.Millisecond)
-				}
-			}
+			return
 		}
 
-		if n == 0 {
-			n = models.TCP_BUFFER_SIZE / 2
+		data := make([]byte, chunk.Length)
+		if n, err := job.fread.ReadAt(data, chunk.Offset); n != chunk.Length {
+			panic(fmt.Errorf("could not read %d bytes at offset %d (got %d): %v", chunk.Length, chunk.Offset, n, err))
 		}
-		readingPos += int64(n)
-		curi++
-		pos += uint64(n)
 
-		if errRead != nil {
-			if errRead == io.EOF {
-				break
-			}
-			panic(errRead)
+		posByte := make([]byte, 8)
+		binary.LittleEndian.PutUint64(posByte, uint64(chunk.Offset))
+		var err error
+		var dataToSend []byte
+		if c.Options.NoCompress {
+			dataToSend, err = crypt.Encrypt(append(posByte, data...), c.Key)
+		} else {
+			dataToSend, err = crypt.Encrypt(compress.Compress(append(posByte, data...)), c.Key)
 		}
+		if err != nil {
+			panic(err)
+		}
+
+		c.throttle(chunk.Length)
+		start := time.Now()
+		if job.useAcks {
+			job.sent(i, chunk, start)
+			if lane.Failed() {
+				// the ack reader saw this connection die: give the chunk back
+				job.laneDown(i, fmt.Errorf("connection closed"))
+				return
+			}
+		}
+		if err = c.conn[i+1].Send(dataToSend); err != nil {
+			if job.useAcks {
+				job.laneDown(i, err)
+			} else {
+				log.Warnf("connection to %s (lane %d) failed, resending its data elsewhere: %v", c.endpoints[i].Relay, i, err)
+				lane.Fail(chunk)
+			}
+			if errSched := job.sched.Err(); errSched != nil {
+				panic(errSched)
+			}
+			return
+		}
+		if !job.useAcks {
+			// recipient does not acknowledge (older croc): count it as delivered
+			lane.Done(chunk, time.Since(start))
+		}
+
+		c.mutex.Lock()
+		c.TotalSent += int64(chunk.Length)
+		c.mutex.Unlock()
+		c.bar.Add(chunk.Length)
 	}
 }
+
+// [multi-relay] HẾT
 
 // isExecutableInPath checks for the availability of an executable
 func isExecutableInPath(executableName string) bool {

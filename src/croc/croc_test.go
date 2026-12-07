@@ -1299,3 +1299,79 @@ func TestRunCtx(t *testing.T) {
 		t.Fatal("Test timeout after 5 seconds")
 	}
 }
+
+// [multi-relay] MỚI ↓
+
+// TestCrocMultiRelay sends one file through two relays at the same time and
+// checks that it arrives intact and that both relays were used.
+func TestCrocMultiRelay(t *testing.T) {
+	// the second relay: control port 8481, data ports 8482-8485
+	go tcp.Run("debug", "127.0.0.1", "8481", "pass123", "8482,8483,8484,8485")
+	for _, port := range []string{"8482", "8483", "8484", "8485"} {
+		go tcp.Run("debug", "127.0.0.1", port, "pass123")
+	}
+	time.Sleep(1 * time.Second)
+
+	name := "multirelay-test.bin"
+	defer os.Remove(name)
+	data := make([]byte, 6*1024*1024+123)
+	rand.New(rand.NewSource(1)).Read(data)
+	source := filepath.Join(t.TempDir(), name)
+	assert.NoError(t, os.WriteFile(source, data, 0o644))
+
+	options := func(isSender bool) Options {
+		return Options{
+			IsSender:      isSender,
+			SharedSecret:  "8124-multirelaytest",
+			Debug:         true,
+			RelayAddress:  "127.0.0.1:8281",
+			RelayPorts:    []string{"8281"},
+			ExtraRelays:   []string{"127.0.0.1:8481"},
+			RelayPassword: "pass123",
+			NoPrompt:      true,
+			DisableLocal:  true,
+			Curve:         "siec",
+			Overwrite:     true,
+		}
+	}
+	sender, err := New(options(true))
+	assert.NoError(t, err)
+	receiver, err := New(options(false))
+	assert.NoError(t, err)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		filesInfo, emptyFolders, totalNumberFolders, errGet := GetFilesInfo([]string{source}, false, false, []string{})
+		if errGet != nil {
+			t.Errorf("failed to get file info: %v", errGet)
+			return
+		}
+		if err := sender.Send(filesInfo, emptyFolders, totalNumberFolders); err != nil {
+			t.Errorf("send failed: %v", err)
+		}
+	}()
+	time.Sleep(100 * time.Millisecond)
+	go func() {
+		defer wg.Done()
+		if err := receiver.Receive(); err != nil {
+			t.Errorf("receive failed: %v", err)
+		}
+	}()
+	wg.Wait()
+
+	received, err := os.ReadFile(name)
+	assert.NoError(t, err)
+	assert.Equal(t, data, received)
+
+	stats := sender.job.sched.Report()
+	assert.Len(t, stats, 2, "expected two relays, got %+v", stats)
+	var total int64
+	for _, st := range stats {
+		total += st.Bytes
+	}
+	assert.Equal(t, int64(len(data)), total)
+}
+
+// [multi-relay] HẾT
